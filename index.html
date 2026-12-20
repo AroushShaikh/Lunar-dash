@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#090d25">
+<meta name="description" content="Dash through the moonlit sky in Lunar Dash. Collect stars and dodge asteroids.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+
+<title>Lunar Dash</title>
+<style>
+:root{--bg:#090d25;--cyan:#78e8ff;--pink:#ff8ed8;--gold:#ffe49a}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#fff;touch-action:manipulation}
+body{display:flex;align-items:center;justify-content:center}
+#game{position:relative;width:min(100vw,56.25vh);height:min(100vh,177.78vw);max-width:480px;max-height:854px;overflow:hidden;background:linear-gradient(180deg,#111a45 0%,#171344 55%,#090d25 100%);border:1px solid #344078}
+canvas{width:100%;height:100%;display:block}
+.hud{position:absolute;inset:0;pointer-events:none;padding:18px;display:flex;justify-content:space-between;align-items:flex-start;text-shadow:0 2px 12px #000}
+.pill{background:#101735b8;border:1px solid #8b9fff55;border-radius:999px;padding:8px 13px;font-weight:800;letter-spacing:.04em;backdrop-filter:blur(8px)}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:26px;background:#070b20a8;text-align:center}
+.panel{width:100%;max-width:330px;padding:26px 22px;border-radius:26px;background:linear-gradient(145deg,#20275b,#111735);border:1px solid #9baaff66;box-shadow:0 18px 60px #0008}
+h1{font-size:clamp(34px,10vw,48px);line-height:1;margin:4px 0 10px;letter-spacing:.05em}
+.sub{color:#cbd6ff;line-height:1.5;margin:0 0 20px}
+button{border:0;border-radius:16px;padding:14px 22px;font-size:16px;font-weight:900;color:#111735;background:linear-gradient(90deg,var(--cyan),#b7a6ff);box-shadow:0 7px 24px #78e8ff44;min-width:170px}
+.small{font-size:12px;color:#aebbe9;margin-top:16px}
+.hidden{display:none!important}
+#sound{position:absolute;right:14px;bottom:14px;z-index:3;border-radius:50%;min-width:0;width:42px;height:42px;padding:0;background:#171f49;color:#fff;border:1px solid #9baaff66}
+</style>
+</head>
+<body>
+<div id="game">
+<canvas id="c" width="480" height="854" aria-label="Lunar Dash game"></canvas>
+<div class="hud"><div class="pill">🌙 LUNAR DASH</div><div class="pill">★ <span id="score">0</span></div></div>
+<button id="sound" aria-label="Toggle sound">♫</button>
+<div id="overlay">
+ <div class="panel">
+  <div style="font-size:42px">🌙 ✦</div>
+  <h1 id="title">LUNAR<br>DASH</h1>
+  <p class="sub" id="message">Dash through the moonlit sky. Collect stars and dodge the space rocks!</p>
+  <button id="start">START GAME</button>
+  <div class="small">Tap the screen to jump • Avoid the asteroids</div>
+ </div>
+</div>
+</div>
+<script>
+(()=>{
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+const scoreEl=document.getElementById('score'),overlay=document.getElementById('overlay');
+const title=document.getElementById('title'),message=document.getElementById('message'),startBtn=document.getElementById('start');
+let running=false,score=0,best=0,frame=0,soundOn=true,audio=null;
+const player={x:112,y:610,vy:0,r:19};
+let obstacles=[],stars=[],particles=[],speed=4.2;
+const rand=(a,b)=>Math.random()*(b-a)+a;
+function beep(freq=520,dur=.08){if(!soundOn)return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();const o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.055,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+dur)}catch(e){}}
+function reset(){score=0;frame=0;speed=4.2;player.y=610;player.vy=0;obstacles=[];stars=[];particles=[];scoreEl.textContent='0'}
+function jump(){if(!running)return;player.vy=-10.8;beep(620,.06);for(let i=0;i<5;i++)particles.push({x:player.x,y:player.y+12,vx:rand(-2,1),vy:rand(0,2),life:22})}
+function start(){reset();running=true;overlay.classList.add('hidden');}
+startBtn.addEventListener('click',start);
+canvas.addEventListener('pointerdown',e=>{e.preventDefault();if(running)jump()});
+document.getElementById('game').addEventListener('touchstart',e=>{if(running && e.target===canvas)e.preventDefault()},{passive:false});
+document.getElementById('sound').addEventListener('click',()=>{soundOn=!soundOn;document.getElementById('sound').textContent=soundOn?'♫':'♪';beep(440)});
+function circle(x,y,r,color){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()}
+function drawBackground(){
+ const g=ctx.createLinearGradient(0,0,0,854);g.addColorStop(0,'#111a45');g.addColorStop(.6,'#21164e');g.addColorStop(1,'#090d25');ctx.fillStyle=g;ctx.fillRect(0,0,480,854);
+ for(let i=0;i<65;i++){let x=(i*83+frame*.18)%480,y=(i*137)%854;circle(x,y,((i%3)+1)*.7,'#d8e7ff99')}
+ // moon
+ const mg=ctx.createRadialGradient(354,170,8,354,170,82);mg.addColorStop(0,'#fff9dc');mg.addColorStop(1,'#b6c6ff');circle(354,170,62,mg);
+ circle(330,151,13,'#dce2f8');circle(375,184,9,'#dce2f8');
+ // distant hills
+ ctx.fillStyle='#17194b';ctx.beginPath();ctx.moveTo(0,700);for(let x=0;x<=480;x+=40)ctx.lineTo(x,690+Math.sin(x*.018+frame*.008)*25);ctx.lineTo(480,854);ctx.lineTo(0,854);ctx.fill();
+}
+function drawPlayer(){ctx.save();ctx.translate(player.x,player.y);ctx.shadowColor='#83edff';ctx.shadowBlur=24;
+ circle(0,0,19,'#dffaff');circle(-4,-5,14,'#ffffff');circle(6,5,4,'#a6c4f4');
+ ctx.fillStyle='#7be9ff';ctx.beginPath();ctx.moveTo(-10,14);ctx.lineTo(-18,29);ctx.lineTo(-2,21);ctx.fill();ctx.restore()}
+function spawn(){if(frame%82===0)obstacles.push({x:510,y:rand(520,720),r:rand(20,31),rot:rand(0,6)});if(frame%68===0)stars.push({x:510,y:rand(440,610),r:11})}
+function end(){running=false;best=Math.max(best,score);title.innerHTML='NICE TRY!';message.textContent=`You collected ${score} stars. Best score: ${best}. Ready for another run?`;startBtn.textContent='PLAY AGAIN';overlay.classList.remove('hidden');beep(180,.22)}
+function update(){
+ frame++;speed=4.2+Math.min(score*.035,3);
+ player.vy+=.48;player.y+=player.vy;if(player.y>735){player.y=735;player.vy=0}if(player.y<390){player.y=390;player.vy=1}
+ spawn();
+ obstacles.forEach(o=>{o.x-=speed;o.rot+=.04;const dx=o.x-player.x,dy=o.y-player.y;if(Math.hypot(dx,dy)<o.r+14)end()});
+ stars.forEach(s=>{s.x-=speed; if(!s.got&&Math.hypot(s.x-player.x,s.y-player.y)<s.r+18){s.got=true;score++;scoreEl.textContent=score;beep(850,.07)}});
+ obstacles=obstacles.filter(o=>o.x>-50);stars=stars.filter(s=>s.x>-30&&!s.got);
+ particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.life--});particles=particles.filter(p=>p.life>0);
+}
+function draw(){
+ drawBackground();
+ // ground glow
+ ctx.fillStyle='#4c4b9b';ctx.fillRect(0,780,480,3);
+ stars.forEach(s=>{ctx.save();ctx.translate(s.x,s.y);ctx.rotate(frame*.025);ctx.fillStyle='#ffe49a';ctx.shadowColor='#ffe49a';ctx.shadowBlur=18;ctx.beginPath();for(let i=0;i<10;i++){let a=i*Math.PI/5,r=i%2?5:12;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}ctx.closePath();ctx.fill();ctx.restore()});
+ obstacles.forEach(o=>{ctx.save();ctx.translate(o.x,o.y);ctx.rotate(o.rot);ctx.fillStyle='#8a8db8';ctx.strokeStyle='#c6c9ef';ctx.lineWidth=3;ctx.beginPath();for(let i=0;i<9;i++){let a=i*Math.PI*2/9,r=o.r*(i%2?.78:1);ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()});
+ particles.forEach(p=>{ctx.globalAlpha=p.life/22;circle(p.x,p.y,3,'#8beeff')});ctx.globalAlpha=1;
+ drawPlayer();
+ if(running)update();
+ requestAnimationFrame(draw);
+}
+draw();
+})();
+</script>
+<script>
+if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(()=>{})); }
+</script>
+</body>
+</html>

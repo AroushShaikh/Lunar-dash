@@ -1,0 +1,14 @@
+{
+  "name": "Lunar Dash",
+  "short_name": "Lunar Dash",
+  "description": "A moonlit star-collecting arcade game.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090d25",
+  "theme_color": "#090d25",
+  "icons": [
+    {"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}
+  ]
+}
